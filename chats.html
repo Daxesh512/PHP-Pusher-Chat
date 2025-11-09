@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link
+            href="https://unpkg.com/tailwindcss@^2/dist/tailwind.min.css"
+            rel="stylesheet"
+        />
+        <script src="https://js.pusher.com/7.0/pusher.min.js"></script>
+        <title>Chats</title>
+    </head>
+    <style>
+        #messages {
+            height: calc(100vh - 120px);
+        }
+        .message-card {
+            border: 1px solid #5a55f2;
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: white;
+        }
+        .message-card .name {
+            font-weight: bold;
+            color: #5a55f2;
+        }
+    </style>
+    <body class="bg-gray-200">
+        <div class="container mx-auto px-4 py-5 h-screen flex flex-col h-full">
+            <div id="messages" class="overflow-y-auto"></div>
+
+            <form id="messageForm" class="flex bg-white p-4">
+                <input
+                    type="text"
+                    id="message"
+                    dir="auto"
+                    class="flex-grow border p-2 rounded-l-lg"
+                    placeholder="Enter your message"
+                />
+                <button
+                    type="submit"
+                    class="bg-blue-500 text-white p-2 rounded-r-lg"
+                >
+                    Send
+                </button>
+            </form>
+        </div>
+
+        <script>
+            if (!localStorage.getItem("username")) {
+                window.location.href = "index.html";
+            }
+
+            var username = localStorage.getItem("username");
+            Pusher.logToConsole = true;
+            var pusher = new Pusher("pusher_key", {
+                cluster: "ap2",
+            });
+
+            var channel = pusher.subscribe("chat");
+            channel.bind("message", function (data) {
+                appendMessage(data.username, data.message);
+            });
+
+            document
+                .getElementById("messageForm")
+                .addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    var messageInput = document.getElementById("message");
+                    var message = messageInput.value;
+                    if (message.trim() === "") {
+                        alert("Message cannot be empty");
+                        return;
+                    }
+                    var xhr = new XMLHttpRequest();
+                    xhr.open("POST", "send.php", true);
+                    xhr.setRequestHeader(
+                        "Content-type",
+                        "application/x-www-form-urlencoded"
+                    );
+                    xhr.onerror = function () {
+                        alert("Request failed");
+                    };
+                    xhr.onload = function () {
+                        if (xhr.status != 200) {
+                            alert("Error: in send data");
+                        } else {
+                            messageInput.value = "";
+                        }
+                    };
+                    xhr.send(
+                        "username=" +
+                            encodeURIComponent(username) +
+                            "&message=" +
+                            encodeURIComponent(message)
+                    );
+                });
+
+            function scrollToBottom() {
+                var messageDiv = document.getElementById("messages");
+                messageDiv.scrollTop = messageDiv.scrollHeight;
+            }
+
+            function appendMessage(username, message) {
+                var messageElement = document.createElement("div");
+                messageElement.classList.add("message-card");
+
+                var usernameNode = document.createElement("div");
+                usernameNode.classList.add("name");
+                usernameNode.textContent = username;
+
+                var messageNode = document.createElement("div");
+                messageNode.textContent = message;
+
+                messageElement.appendChild(usernameNode);
+                messageElement.appendChild(document.createElement("br"));
+                messageElement.appendChild(messageNode);
+
+                document.getElementById("messages").appendChild(messageElement);
+                scrollToBottom();
+            }
+
+            var xhr = new XMLHttpRequest();
+            xhr.open("GET", "get.php", true);
+            xhr.onerror = function () {
+                alert("Request failed");
+            };
+            xhr.onload = function () {
+                if (xhr.status != 200) {
+                    alert("Error: " + xhr.status);
+                    return;
+                }
+                var messages = JSON.parse(this.responseText);
+                messages.forEach(function (message) {
+                    appendMessage(message.username, message.message);
+                });
+                scrollToBottom();
+            };
+            xhr.send();
+        </script>
+    </body>
+</html>
